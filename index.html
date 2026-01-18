@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Untitled Project</title><meta name="title" content="Untitled Project"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script><script type="importmap">{
+  "imports": {}
+}</script></head><body>
+
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro Traffic Dodge</title>
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: #333;
+            color: white;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+        }
+        canvas {
+            background-color: #444; /* Road color */
+            border: 6px solid #222;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+        .ui { text-align: center; margin-bottom: 10px; }
+        .stats { display: flex; gap: 40px; font-weight: bold; font-size: 1.5rem; color: #f1c40f; }
+        h1 { margin: 5px; letter-spacing: 3px; }
+    </style>
+
+
+
+    <div class="ui">
+        <h1>CAR DODGE</h1>
+        <div class="stats">
+            <p id="scoreBoard">Score: 0</p>
+            <p id="highScoreBoard">Best: 0</p>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("scoreBoard");
+        const highScoreElement = document.getElementById("highScoreBoard");
+
+        let player = { x: 180, y: 500, width: 40, height: 70, color: "#2ecc71", speed: 8 };
+        let enemies = [];
+        let score = 0;
+        let highScore = 0;
+        let gameActive = true;
+        let keys = {};
+        let laneOffset = 0;
+
+        window.addEventListener("keydown", (e) => {
+            keys[e.key.toLowerCase()] = true;
+            if (e.key.toLowerCase() === 'r') resetGame();
+        });
+        window.addEventListener("keyup", (e) => keys[e.key.toLowerCase()] = false);
+
+        function resetGame() {
+            player.x = 180;
+            enemies = [];
+            score = 0;
+            scoreElement.innerText = "Score: 0";
+            gameActive = true;
+            requestAnimationFrame(gameLoop);
+        }
+
+        function drawCar(x, y, width, height, color, isPlayer) {
+            // Wheels
+            ctx.fillStyle = "#111";
+            ctx.fillRect(x - 5, y + 10, 5, 15); // Top Left
+            ctx.fillRect(x + width, y + 10, 5, 15); // Top Right
+            ctx.fillRect(x - 5, y + height - 25, 5, 15); // Bottom Left
+            ctx.fillRect(x + width, y + height - 25, 5, 15); // Bottom Right
+
+            // Main Body
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, width, height);
+
+            // Roof/Window area
+            ctx.fillStyle = "rgba(0,0,0,0.3)";
+            ctx.fillRect(x + 5, y + 15, width - 10, height - 35);
+            
+            // Racing Stripes or Details
+            ctx.fillStyle = "rgba(255,255,255,0.3)";
+            ctx.fillRect(x + (width/2) - 2, y, 4, height);
+        }
+
+        function spawnEnemy() {
+            const width = 40;
+            const height = 70;
+            enemies.push({
+                x: Math.random() * (canvas.width - width),
+                y: -height,
+                width: width,
+                height: height,
+                color: "#e74c3c",
+                speed: Math.random() * 2 + 4 + (score / 10)
+            });
+        }
+
+        function update() {
+            if (!gameActive) return;
+
+            // Road animation
+            laneOffset += 5 + (score / 10);
+            if (laneOffset > 40) laneOffset = 0;
+
+            if ((keys["arrowleft"] || keys["a"]) && player.x > 5) player.x -= player.speed;
+            if ((keys["arrowright"] || keys["d"]) && player.x < canvas.width - player.width - 5) player.x += player.speed;
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                enemies[i].y += enemies[i].speed;
+
+                // Collision
+                if (player.x < enemies[i].x + enemies[i].width &&
+                    player.x + player.width > enemies[i].x &&
+                    player.y < enemies[i].y + enemies[i].height &&
+                    player.y + player.height > enemies[i].y) {
+                    gameActive = false;
+                }
+
+                if (enemies[i].y > canvas.height) {
+                    enemies.splice(i, 1);
+                    score++;
+                    scoreElement.innerText = "Score: " + score;
+                    if (score > highScore) {
+                        highScore = score;
+                        highScoreElement.innerText = "Best: " + highScore;
+                    }
+                }
+            }
+
+            if (Math.random() < 0.03) spawnEnemy();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Road Lines
+            ctx.strokeStyle = "#fff";
+            ctx.setLineDash([20, 20]);
+            ctx.lineDashOffset = -laneOffset;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+
+            // Draw Green Player Car
+            drawCar(player.x, player.y, player.width, player.height, player.color, true);
+
+            // Draw Red Enemy Cars
+            enemies.forEach(enemy => {
+                drawCar(enemy.x, enemy.y, enemy.width, enemy.height, enemy.color, false);
+            });
+
+            if (!gameActive) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.8)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "#e74c3c";
+                ctx.textAlign = "center";
+                ctx.font = "bold 40px Arial";
+                ctx.fillText("CRASHED!", canvas.width / 2, canvas.height / 2);
+                ctx.fillStyle = "white";
+                ctx.font = "20px Arial";
+                ctx.fillText("Press 'R' to Restart", canvas.width / 2, canvas.height / 2 + 50);
+            }
+        }
+
+        function gameLoop() {
+            if (gameActive) {
+                update();
+                draw();
+                requestAnimationFrame(gameLoop);
+            } else {
+                draw();
+            }
+        }
+
+        gameLoop();
+    </script>
+
+<script src="./script.js"></script></body></html>
